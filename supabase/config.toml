@@ -1,0 +1,2 @@
+[functions.all-subs]
+verify_jwt = false
