@@ -1,5 +1,3 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
 const CONFIG_URL = "https://raw.githubusercontent.com/solovyov-jenya2004/all_subs/main/final_sorted";
 const BASE64_URL = "https://raw.githubusercontent.com/solovyov-jenya2004/all_subs/main/final_sorted_base64";
 
@@ -17,9 +15,14 @@ async function fetchText(url: string) {
   return res.text();
 }
 
-serve(async (req: Request) => {
+function notFound() {
+  return new Response("Not Found", { status: 404 });
+}
+
+Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
-  // Убираем префикс /api, если он есть
+
+  // Sometimes the gateway may include an extra prefix; tolerate it.
   const path = url.pathname.replace(/^\/api/, "");
 
   try {
@@ -47,9 +50,9 @@ serve(async (req: Request) => {
 
     if (path === "/random") {
       const text = await fetchText(CONFIG_URL);
-      const lines = text.split("\n").map(l => l.trim());
-      const headers = lines.filter(l => l.startsWith("#"));
-      const proxies = lines.filter(l => l.length > 0 && !l.startsWith("#"));
+      const lines = text.split("\n").map((l) => l.trim());
+      const headers = lines.filter((l) => l.startsWith("#"));
+      const proxies = lines.filter((l) => l.length > 0 && !l.startsWith("#"));
 
       if (proxies.length === 0) {
         return new Response(headers.join("\n") + "\n", {
@@ -79,7 +82,7 @@ serve(async (req: Request) => {
       });
     }
 
-    return new Response("Not Found", { status: 404 });
+    return notFound();
   } catch (err) {
     console.error(err);
     return new Response("# Server error\n", { status: 500 });
