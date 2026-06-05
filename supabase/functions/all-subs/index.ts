@@ -1,4 +1,4 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const CONFIG_URL = "https://raw.githubusercontent.com/solovyov-jenya2004/all_subs/main/final_sorted";
 const BASE64_URL = "https://raw.githubusercontent.com/solovyov-jenya2004/all_subs/main/final_sorted_base64";
@@ -11,21 +11,20 @@ function shuffle(arr: string[]) {
   return arr;
 }
 
-async function fetchLines(url: string) {
+async function fetchText(url: string) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GitHub error: ${res.status}`);
-  const text = await res.text();
-  return text.split("\n").map(l => l.trim());
+  return res.text();
 }
 
 serve(async (req: Request) => {
   const url = new URL(req.url);
-  const path = url.pathname;
+  // Убираем префикс /api, если он есть
+  const path = url.pathname.replace(/^\/api/, "");
 
   try {
-    if (path === "/final_sorted") {
-      const res = await fetch(CONFIG_URL);
-      const body = await res.text();
+    if (path === "/final_sorted" || path === "/final-sorted") {
+      const body = await fetchText(CONFIG_URL);
       return new Response(body, {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -35,9 +34,8 @@ serve(async (req: Request) => {
       });
     }
 
-    if (path === "/final_sorted_base64") {
-      const res = await fetch(BASE64_URL);
-      const body = await res.text();
+    if (path === "/final_sorted_base64" || path === "/final-sorted-base64") {
+      const body = await fetchText(BASE64_URL);
       return new Response(body, {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -48,9 +46,11 @@ serve(async (req: Request) => {
     }
 
     if (path === "/random") {
-      const lines = await fetchLines(CONFIG_URL);
+      const text = await fetchText(CONFIG_URL);
+      const lines = text.split("\n").map(l => l.trim());
       const headers = lines.filter(l => l.startsWith("#"));
       const proxies = lines.filter(l => l.length > 0 && !l.startsWith("#"));
+
       if (proxies.length === 0) {
         return new Response(headers.join("\n") + "\n", {
           headers: { "Content-Type": "text/plain; charset=utf-8" },
