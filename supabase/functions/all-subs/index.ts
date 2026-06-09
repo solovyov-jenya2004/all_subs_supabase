@@ -9,6 +9,13 @@ function shuffle(arr: string[]) {
   return arr;
 }
 
+async function fetchLines(url: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`GitHub error: ${res.status}`);
+  const text = await res.text();
+  return text.split("\n").map(l => l.trim());
+}
+
 async function fetchText(url: string) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GitHub error: ${res.status}`);
@@ -56,33 +63,37 @@ Deno.serve(async (req: Request) => {
       const body = await fetchText(CONFIG_URL);
       
       return withHeaders(body, {
+        "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Subscription-Userinfo": "upload=0; download=0; total=0",
         "Content-Disposition": "inline; filename=\"all_subs\"; filename*=UTF-8''%F0%9F%9A%80%20all_subs",
-        "profile-title": "inline; filename=\"all_subs\"; filename*=UTF-8''%F0%9F%9A%80%20all_subs",
+        "profile-title": "inline; \"all_subs\"; UTF-8''%F0%9F%9A%80%20all_subs",
         "announce": `UTF-8''%E2%9A%A1%20%D0%98%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D1%83%D0%B9%D1%82%D0%B5%20%D0%BA%D0%BE%D0%BD%D1%84%D0%B8%D0%B3%D1%83%D1%80%D0%B0%D1%86%D0%B8%D0%B8%20%D1%82%D0%BE%D0%BB%D1%8C%D0%BA%D0%BE%20%D0%B2%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%D1%85%20%C2%AB%D0%B1%D0%B5%D0%BB%D1%8B%D1%85%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%BE%D0%B2%C2%BB`,
-        "profile-web-page-url": "https://github.com/solovyov-jenya2004/all_subs/",
+        "profile-web-page-url": "https://github.com/solovyov-jenya2004/all_subs",
         "support-url": "https://github.com/solovyov-jenya2004/all_subs/issues",
-        "profile-update-interval": "1"
+        "profile-update-interval": "1",
+        "Subscription-Userinfo": "upload=0; download=0; total=0"
       });
     }
 
     if (route === "final_sorted_base64") {
       const body = await fetchText(BASE64_URL);
-      return withHeaders(body, { "Subscription-Userinfo": "upload=0; download=0; total=0" });
+      // Свои изолированные заголовки для Base64
+      return withHeaders(body, { 
+        "Subscription-Userinfo": "upload=0; download=0; total=0",
+        "Cache-Control": "no-cache, no-store, must-revalidate"
+      });
     }
 
     if (route === "random") {
-      const text = await fetchText(CONFIG_URL);
-      const lines = text.split("\n").map((l) => l.trim());
-      const headers = lines.filter((l) => l.startsWith("#"));
-      const proxies = lines.filter((l) => l.length > 0 && !l.startsWith("#"));
+      const lines = await fetchLines(CONFIG_URL);
+      const headers = lines.filter(l => l.startsWith("#"));
+      const proxies = lines.filter(l => l.length > 0 && !l.startsWith("#"));
 
       const subscriptionHeaders = {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-cache, no-store, must-revalidate",
         "Content-Disposition": "inline; filename=\"all_subs\"; filename*=UTF-8''%F0%9F%9A%80%20all_subs",
-        "profile-title": "inline; filename=\"all_subs\"; filename*=UTF-8''%F0%9F%9A%80%20all_subs",
+        "profile-title": "inline; \"all_subs\"; UTF-8''%F0%9F%9A%80%20all_subs",
         "announce": `UTF-8''%E2%9A%A1%20%D0%98%D1%81%D0%BF%D0%BE%D0%BB%D1%8C%D0%B7%D1%83%D0%B9%D1%82%D0%B5%20%D0%BA%D0%BE%D0%BD%D1%84%D0%B8%D0%B3%D1%83%D1%80%D0%B0%D1%86%D0%B8%D0%B8%20%D1%82%D0%BE%D0%BB%D1%8C%D0%BA%D0%BE%20%D0%B2%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%D1%85%20%C2%AB%D0%B1%D0%B5%D0%BB%D1%8B%D1%85%20%D1%81%D0%BF%D0%B8%D1%81%D0%BA%D0%BE%D0%B2%C2%BB`,
         "profile-web-page-url": "https://github.com/solovyov-jenya2004/all_subs",
         "support-url": "https://github.com/solovyov-jenya2004/all_subs/issues",
@@ -100,7 +111,7 @@ Deno.serve(async (req: Request) => {
 
       const selected = shuffle([...proxies]).slice(0, n);
       const body = [...headers, "", ...selected].join("\n");
-      
+
       return new Response(body, {
         headers: subscriptionHeaders,
       });
